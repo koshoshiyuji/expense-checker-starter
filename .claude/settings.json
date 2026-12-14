@@ -1,5 +1,23 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./rules/**)"
+    ]
+  },
   "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(python3 -c 'import sys, json; print(json.load(sys.stdin)[\"tool_input\"].get(\"file_path\", \"\"))'); case \"$f\" in *.py) \"$CLAUDE_PROJECT_DIR\"/.venv/bin/ruff format \"$f\" && \"$CLAUDE_PROJECT_DIR\"/.venv/bin/ruff check --fix \"$f\" 1>&2 || exit 2;; esac"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
