@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+TRANSPORT_RECEIPT_THRESHOLD = 2000  # この金額以上は領収書が必要
+MEAL_LIMIT_PER_PERSON = 5000  # 1人あたり。これを超えると事前承認が必要
+
 
 @dataclass(frozen=True)
 class ExpenseRequest:
@@ -19,4 +22,28 @@ class Decision:
 
 
 def check_expense(req: ExpenseRequest) -> Decision:
-    raise NotImplementedError
+    if req.amount <= 0:
+        return Decision(False, "金額が0以下です")
+    if req.people <= 0:
+        return Decision(False, "人数が0以下です")
+    if req.category == "交通費":
+        return _check_transport(req)
+    if req.category == "飲食費":
+        return _check_meal(req)
+    return Decision(False, f"対応していない種別です：{req.category}")
+
+
+def _check_transport(req: ExpenseRequest) -> Decision:
+    if req.amount < TRANSPORT_RECEIPT_THRESHOLD:
+        return Decision(True, "2,000円未満の交通費は領収書なしで精算できます")
+    if req.has_receipt:
+        return Decision(True, "領収書があるので精算できます")
+    return Decision(False, "2,000円以上の交通費には領収書が必要です")
+
+
+def _check_meal(req: ExpenseRequest) -> Decision:
+    if req.amount <= MEAL_LIMIT_PER_PERSON * req.people:
+        return Decision(True, "1人あたり5,000円以内の飲食費です")
+    if req.pre_approved:
+        return Decision(True, "交際費として事前承認済みです")
+    return Decision(False, "1人あたり5,000円を超える飲食費は事前の部長承認が必要です")
