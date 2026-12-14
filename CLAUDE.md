@@ -5,7 +5,7 @@
 # 決定事項（コードからは分からないこと）
 - 経費ルールの正は `rules/expense_policy.md`。金額の上限はコードに直書きせず、モジュール先頭の定数にまとめる
 - 判定できない入力（未知の種別、0以下の金額や人数）は却下にする。承認側に倒さない
-- 依存パッケージは pytest と ruff 以外追加しない
+- 依存パッケージは pytest・ruff・anthropic・claude-agent-sdk 以外追加しない
 
 # 注意
 - `check_expense` / `ExpenseRequest` / `Decision` の形は後の作業が依存しているので変えない
