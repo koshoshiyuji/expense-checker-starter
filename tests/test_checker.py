@@ -19,6 +19,21 @@ def test_未知の種別は却下() -> None:
         (ExpenseRequest("飲食費", 12000, people=2, pre_approved=True), True),
         (ExpenseRequest("飲食費", 5000, people=0), False),
         (ExpenseRequest("交通費", 0), False),
+        (ExpenseRequest("書籍", 3000, is_technical_book=True), True),
+        (ExpenseRequest("書籍", 3000), False),
+        (
+            ExpenseRequest(
+                "書籍", 2000, is_technical_book=True, monthly_book_total=8000
+            ),
+            True,
+        ),
+        (
+            ExpenseRequest(
+                "書籍", 2001, is_technical_book=True, monthly_book_total=8000
+            ),
+            False,
+        ),
+        (ExpenseRequest("書籍", 0, is_technical_book=True), False),
     ],
 )
 def test_仕様のテストケース(req: ExpenseRequest, expected: bool) -> None:
