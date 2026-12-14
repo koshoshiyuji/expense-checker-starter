@@ -6,17 +6,28 @@
 import csv
 import datetime
 
+from src.checker import ExpenseRequest, check_expense
+
 # 種別コード（経理システム側と合わせてある）
 KIND_TRANSPORT = 1
 KIND_MEAL = 2
 KIND_BOOK = 3
 
-TAX_RATE = 1.1
+KIND_TO_CATEGORY = {KIND_TRANSPORT: "交通費", KIND_MEAL: "飲食費", KIND_BOOK: "書籍"}
 
 
 def _month_key(d):
-    # 支払いは翌日処理なので、翌日の月で集計する
-    return (d + datetime.timedelta(days=1)).strftime("%Y-%m")
+    # 申請日の月で集計する。
+    # 以前は「支払いは翌日処理」として翌日の月で集計していたため、
+    # 月末の申請がその月の上限に数えられず、翌月の枠を使っていた。
+    return d.strftime("%Y-%m")
+
+
+def _to_tax_included(price):
+    # 税抜 → 税込（端数切り捨て）。浮動小数点を使わず整数で計算する。
+    # 以前は price * 1.1 で計算していたため、ちょうど上限の金額が
+    # 5000.000000000001 のようになり、却下されることがあった。
+    return price * 110 // 100
 
 
 def judge(
@@ -27,46 +38,37 @@ def judge(
     receipt=False,
     tech=False,
     date=None,
-    history={},
+    history=None,
 ):
-    """申請を判定して (OKかどうか, メッセージ) を返す。
+    """申請を判定して (OKかどうか, 理由) を返す。判定は src.checker に任せる。
 
     price: 交通費・書籍は税込、飲食費は税抜（経理システムの都合）
-    history: 書籍の補助実績 {"YYYY-MM": 合計額}
+    history: 書籍の補助実績 {"YYYY-MM": 合計額}。社員ごとに呼び出し側が渡す。
+             以前は省略時に共有の {} が使われ、別の呼び出しの実績が合算されていた。
     """
     if date is None:
         date = datetime.date.today()
-    if price <= 0:
-        return False, "金額不正"
+    if history is None:
+        history = {}
+    category = KIND_TO_CATEGORY.get(kind)
+    if category is None:
+        return False, "種別不明"
 
-    if kind == KIND_TRANSPORT:
-        if price < 2000:
-            return True, "OK"
-        if receipt:
-            return True, "OK(領収書あり)"
-        return False, "領収書なし"
-
-    if kind == KIND_MEAL:
-        if people <= 0:
-            return False, "人数不正"
-        per = price * TAX_RATE / people
-        if per <= 5000:
-            return True, "OK"
-        if approved:
-            return True, "OK(交際費・承認済)"
-        return False, "交際費の事前承認なし"
-
-    if kind == KIND_BOOK:
-        if not tech:
-            return False, "技術書以外"
-        key = _month_key(date)
-        used = history.get(key, 0)
-        if used + price > 10000:
-            return False, "月の上限超過"
-        history[key] = used + price
-        return True, "OK"
-
-    return False, "種別不明"
+    key = _month_key(date)
+    decision = check_expense(
+        ExpenseRequest(
+            category,
+            _to_tax_included(price) if kind == KIND_MEAL else price,
+            people=people if kind == KIND_MEAL else 1,
+            pre_approved=approved,
+            has_receipt=receipt,
+            is_technical_book=tech,
+            monthly_book_total=history.get(key, 0) if kind == KIND_BOOK else 0,
+        )
+    )
+    if decision.approved and kind == KIND_BOOK:
+        history[key] = history.get(key, 0) + price
+    return decision.approved, decision.reason
 
 
 def judge_csv(path):

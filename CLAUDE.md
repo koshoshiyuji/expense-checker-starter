@@ -9,3 +9,4 @@
 
 # 注意
 - `check_expense` / `ExpenseRequest` / `Decision` の形は後の作業が依存しているので変えない
+- `legacy/old_expense.py` の `judge()` は経理システムから呼ばれているので、引数と戻り値の形を変えない。飲食費の金額だけは税抜で渡される
