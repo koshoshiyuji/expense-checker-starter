@@ -1,6 +1,6 @@
 import pytest
 
-from src.checker import ExpenseRequest, check_expense
+from src.checker import Decision, ExpenseRequest, check_expense, format_decision
 
 
 def test_未知の種別は却下() -> None:
@@ -34,7 +34,15 @@ def test_未知の種別は却下() -> None:
             False,
         ),
         (ExpenseRequest("書籍", 0, is_technical_book=True), False),
+        (ExpenseRequest("通信費", 5000), True),
+        (ExpenseRequest("通信費", 5001), False),
+        (ExpenseRequest("通信費", 0), False),
     ],
 )
 def test_仕様のテストケース(req: ExpenseRequest, expected: bool) -> None:
     assert check_expense(req).approved is expected
+
+
+def test_format_decision() -> None:
+    assert format_decision(Decision(True, "理由A")) == "承認：理由A"
+    assert format_decision(Decision(False, "理由B")) == "却下：理由B"

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 TRANSPORT_RECEIPT_THRESHOLD = 2000  # この金額以上は領収書が必要
 MEAL_LIMIT_PER_PERSON = 5000  # 1人あたり。これを超えると事前承認が必要
 BOOK_MONTHLY_LIMIT = 10000  # 技術書の月あたり補助上限
+COMMUNICATION_LIMIT = 5000  # 通信費の1回あたり補助上限
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,8 @@ def check_expense(req: ExpenseRequest) -> Decision:
         return _check_meal(req)
     if req.category == "書籍":
         return _check_book(req)
+    if req.category == "通信費":
+        return _check_communication(req)
     return Decision(False, f"対応していない種別です：{req.category}")
 
 
@@ -58,3 +61,14 @@ def _check_book(req: ExpenseRequest) -> Decision:
     if req.monthly_book_total + req.amount <= BOOK_MONTHLY_LIMIT:
         return Decision(True, "今月の書籍補助の上限内です")
     return Decision(False, "今月の書籍補助の上限（10,000円）を超えます")
+
+
+def _check_communication(req: ExpenseRequest) -> Decision:
+    if req.amount <= COMMUNICATION_LIMIT:
+        return Decision(True, "1回5,000円以内の通信費です")
+    return Decision(False, "通信費の補助は1回5,000円までです")
+
+
+def format_decision(decision: Decision) -> str:
+    label = "承認" if decision.approved else "却下"
+    return f"{label}：{decision.reason}"
